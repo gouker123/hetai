@@ -1,0 +1,12 @@
+[
+ {
+  "path": "/packages/system/CMSIS/CMSIS-Core", 
+  "ver": "latest", 
+  "name": "CMSIS_CORE"
+ }, 
+ {
+  "path": "/packages/peripherals/sensors/bmi088", 
+  "ver": "latest", 
+  "name": "BMI088"
+ }
+]
