@@ -13,6 +13,7 @@
 #include "string.h"
 #include "stdio.h"
 #include "BSP_maxicam.h"
+#include "app_usart.h"
 
 #define SCREEN_EVT_QUEUE_LEN   8      // 事件队列最多缓存几条按键事件
 #define SCREEN_REFRESH_PERIOD  100    // 没有按键事件时的周期刷新间隔(ms)
@@ -45,20 +46,23 @@ static const char *const cart_del_name[ROWS] = { "b3", "b4", "b5", "b6", "b7" };
 
 static void page_total_refresh(void);
 static void cart_delete(uint8_t row);
+static void cart_clear(void);
 static void page_total_buf(uint8_t num);
 static void page_piece_refresh(product_t *product);
 static void page_weight_refresh(product_t *product);
 static rt_bool_t page_switch(uint8_t page_num);
 
 // 事件队列：回调只入队，处理交给 app_screen 线程，连发多个按键也不会互相覆盖
-// 每条消息实际占"对齐后的Rx长度 + 队列内部链表指针"，所以缓冲区比 队列长度*sizeof(Rx) 大
+// 每条消息除对齐后的数据外还带一个队列节点头(链表指针+长度)，RT_MQ_BUF_SIZE 已含这部分开销，
+// 手工按 sizeof(void*) 估算会少算，导致实际可缓存条数小于 SCREEN_EVT_QUEUE_LEN
 static struct rt_messagequeue s_evt_mq;
-static char s_evt_pool[SCREEN_EVT_QUEUE_LEN * (RT_ALIGN(sizeof(Rx), RT_ALIGN_SIZE) + sizeof(void *))];
+static char s_evt_pool[RT_MQ_BUF_SIZE(sizeof(Rx), SCREEN_EVT_QUEUE_LEN)];
 
 // 跑在 BSP 的 scr_rx 线程里，只入队；队列满就丢弃这一帧，不能让接收线程堵住
 static void callback(rt_uint8_t page_id, rt_uint8_t obj_id, rt_uint8_t state)
 {
     Rx evt={page_id,obj_id,state};
+    //app_printf("ceshi1\n");
     rt_mq_send(&s_evt_mq, &evt, sizeof(evt));
 }
 
@@ -72,6 +76,13 @@ static rt_bool_t page_switch(uint8_t page_num)
 
     if(shown_page==page_num) return RT_FALSE;
 
+    //同步与屏幕的开关
+    if(shown_page==4)
+    {
+        hx711_enable(RT_FALSE);
+        button.w_zero_flag=0;
+    }
+
     snprintf(id,sizeof(id),"%u",(unsigned)page_num);
     BSP_Screen_Page(id);
     shown_page=page_num;
@@ -81,6 +92,9 @@ static rt_bool_t page_switch(uint8_t page_num)
 //开关——01，去皮——02，确认——03，<——04，>——05，+——06，- ——07
 static void app_screen_Rx(Rx sturct_rx)
 {
+    button.page_num=sturct_rx.page_id;//同步页面信息
+    shown_page=sturct_rx.page_id;
+
     if(sturct_rx.obj_id==1)
     {
         if(sturct_rx.state==0)//称重关闭
@@ -100,10 +114,25 @@ static void app_screen_Rx(Rx sturct_rx)
     }
     else if(sturct_rx.obj_id==3)//确认
     {
+        //app_printf("ceshi\n");
         if(button.page_num==5)//错误页：确认键离开，回待机页
         {
             button.page_num=0;
             page_switch(0);
+            return;
+        }
+        if(button.page_num==2)//付款页：确认付款，清空购物车后回待机页
+        {
+            cart_clear();
+            button.page_num=0;
+            page_switch(0);
+            return;
+        }
+        if(button.page_num==0)//待机页：确认键进入综合页
+        {
+            button.page_num=1;
+            page_switch(1);
+            page_total_refresh();//整页重画，显示购物车当前内容
             return;
         }
         if(button.page_num!=3 && button.page_num!=4) return;//只有商品页的确认才入车
@@ -317,6 +346,22 @@ static void buf_remove(uint8_t idx)
     }
 }
 
+//清空购物车：所有商品的数量/重量/总价归零(数量为 0 即视为不在车里)，槽位和页码复位
+//付款页确认后调用。综合页控件不主动清，下次进综合页时 page_total_refresh() 会整页重画
+static void cart_clear(void)
+{
+    uint8_t i;
+
+    for(i=0;i<PRODUCT_NUM;i++)
+    {
+        product_list[i].unit=0;
+        product_list[i].weight=0;
+        product_list[i].total=0;
+    }
+    flag=0;
+    button.RL_flag=0;
+}
+
 //购物车商品记录。参数是扫码编号 1~10，函数内减 1 变成下标
 //在"确认"时调用：此时数量/重量已是最终值。保证 buf_num 里没有数量为 0 的死槽
 static void page_total_buf(uint8_t num)
@@ -472,7 +517,8 @@ void app_screen_thread_entry(void *parameter)
 
     while (1)
     {
-        if (rt_mq_recv(&s_evt_mq, &evt, sizeof(evt), rt_tick_from_millisecond(SCREEN_REFRESH_PERIOD)) == RT_EOK)
+        // RT-Thread 5.x 的 rt_mq_recv 成功时返回实际拷贝的字节数(>0)，超时返回负值；
+        if (rt_mq_recv(&s_evt_mq, &evt, sizeof(evt), rt_tick_from_millisecond(SCREEN_REFRESH_PERIOD)) > 0)
         {
             app_screen_Rx(evt);
             continue;   // 队列里还有事件就先处理完，不插周期刷新

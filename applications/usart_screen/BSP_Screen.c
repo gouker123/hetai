@@ -1,4 +1,5 @@
 #include "BSP_Screen.h"
+#include "app_usart.h"
 #include <stdarg.h>
 #include <string.h>
 
@@ -101,7 +102,11 @@ static void screen_rx_thread_entry(void *param)
         if (rt_sem_take(&s_rx_sem, RT_WAITING_FOREVER) != RT_EOK)
             continue;
         while (rt_device_read(s_dev, 0, &ch, 1) == 1)
+        {
             screen_parse_byte(ch);
+            //app_printf("ceshi\n");
+        }
+
     }
 }
 

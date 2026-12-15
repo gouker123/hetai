@@ -40,7 +40,7 @@ int main(void)
     hx711_Init();
     BSP_maxicam_Init();
 
-    //if (app_screen_Init() == RT_EOK)  screen = rt_thread_create("scr_app", app_screen_thread_entry, RT_NULL, 3036, 11, 10);
+    if (app_screen_Init() == RT_EOK)  screen = rt_thread_create("scr_app", app_screen_thread_entry, RT_NULL, 3036, 11, 10);
 
     //bmi088=rt_thread_create("bmi088",imu_thread_entry,NULL,2048,8,10);
     //vl53l5cx_Init=rt_thread_create("vl53l5cx_Init",cl53l5cx_Init_thread_entry,NULL,2048,31,10);
@@ -52,7 +52,7 @@ int main(void)
     //rt_thread_startup(vl53l5cx_Init);
     //rt_thread_startup(control);
     //rt_thread_startup(key);
-    //rt_thread_startup(screen);
+    rt_thread_startup(screen);
     rt_thread_startup(hx711);
 
     return RT_EOK;
