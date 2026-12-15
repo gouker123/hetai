@@ -20,7 +20,7 @@
 // 事件帧回调：运行在接收线程上下文，可安全使用阻塞 API
 typedef void (*Screen_EventCb)(rt_uint8_t page_id, rt_uint8_t obj_id, rt_uint8_t state);
 
-void BSP_Screen_Init(void);
+rt_err_t BSP_Screen_Init(void);
 void BSP_Screen_SetEventCallback(Screen_EventCb cb);
 
 rt_err_t BSP_Screen_Page(const char *page);                 // 切页：page 名称或ID

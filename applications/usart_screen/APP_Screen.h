@@ -29,11 +29,12 @@ typedef struct
     uint8_t sum_flag;//记录数量
     uint8_t RL_flag;//记录综合页面当前页数
     uint8_t confirm_flag;//确认标志位
-    uint8_t delete_row;//删除键行号
 }but_flag;
 
 #define TYPE_PACK    0      // 计件商品
 #define TYPE_WEIGHT  1      // 称重商品
+
+#define PRODUCT_NUM  10     // 商品总数：编号 1~7 计件，8~10 称重
 
 typedef struct {
     char id[24];            //商品名字
@@ -53,7 +54,7 @@ typedef struct
     char total[24];         //小计
 }text;
 
-void app_screen_Init(void);
-void hx711_thread_entry(void *parameter);
+rt_err_t app_screen_Init(void);
+void app_screen_thread_entry(void *parameter);
 
 #endif /* APPLICATIONS_USART_SCREEN_APP_SCREEN_H_ */

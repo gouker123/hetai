@@ -171,7 +171,7 @@ void hx711_thread_entry(void *parameter)
         {
             Rx1 = hx711_filter(raw);
             out = ((float)Rx1 - sum)/reference;
-            app_printf("%f\n",out);
+            //app_printf("%f\n",out);
             rt_thread_mdelay(100);
         }
     }

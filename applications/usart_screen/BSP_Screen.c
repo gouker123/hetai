@@ -105,19 +105,19 @@ static void screen_rx_thread_entry(void *param)
     }
 }
 
-void BSP_Screen_Init(void)
+rt_err_t BSP_Screen_Init(void)
 {
     struct serial_configure cfg = RT_SERIAL_CONFIG_DEFAULT;
     rt_thread_t tid;
 
     if (s_inited)
-        return;
+        return RT_EOK;
 
     s_dev = rt_device_find(SCREEN_DEV_NAME);
     if (s_dev == RT_NULL)
     {
         LOG_E("uart4 not found");
-        return;
+        return -RT_ERROR;
     }
 
     cfg.baud_rate = BAUD_RATE_115200;
@@ -130,7 +130,7 @@ void BSP_Screen_Init(void)
     {
         LOG_E("uart4 open failed");
         s_dev = RT_NULL;
-        return;
+        return -RT_ERROR;
     }
 
     rt_mutex_init(&s_tx_mutex, "scr_tx", RT_IPC_FLAG_PRIO);
@@ -145,6 +145,7 @@ void BSP_Screen_Init(void)
         LOG_E("scr_rx thread create failed");
 
     s_inited = RT_TRUE;
+    return RT_EOK;
 }
 
 void BSP_Screen_SetEventCallback(Screen_EventCb cb)
